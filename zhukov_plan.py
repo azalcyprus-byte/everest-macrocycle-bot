@@ -10,7 +10,8 @@ from decimal import Decimal, InvalidOperation
 import os
 import re
 
-_ALLOWED_CODE = re.compile(r"^[A-Z][A-Z0-9+/-]{0,7}$")
+# Source plan also uses M* for a possible deep run and combinations such as M*/L+.
+_ALLOWED_CODE = re.compile(r"^[A-Z][A-Z0-9+*/-]{0,9}$")
 DEFAULT_PLAN_SHEET = "Макроцикл 2"
 CYCLE_START = date(2026, 11, 23)
 CYCLE_END = date(2026, 12, 23)
