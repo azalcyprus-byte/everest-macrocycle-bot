@@ -104,6 +104,26 @@ class PlannedLoadTests(unittest.TestCase):
             "0",
         )
 
+    def test_cycle_two_game_series_preserves_star_and_conditional_day_codes(self):
+        rows = [
+            ["Дата", "Day Type", "Game OPT (ч)"],
+            ["03.12.2026", "L+", "4.5"],
+            ["06.12.2026", "M*", "5.5"],
+            ["07.12.2026", "L+/RP", ""],
+            ["11.12.2026", "L/RP", ""],
+            ["13.12.2026", "M*/L+", ""],
+        ]
+        parsed = plan.parse_plan_rows(rows)
+        expected = [(3, "L+"), (6, "M*"), (7, "L+/RP"),
+                    (11, "L/RP"), (13, "M*/L+")]
+        for day, expected_code in expected:
+            target = date(2026, 12, day)
+            self.assertEqual(plan.planned_type_for(parsed, target), expected_code)
+        self.assertEqual(plan.planned_opt_hours(parsed[date(2026, 12, 6)]), 5.5)
+        self.assertIsNone(plan.planned_opt_hours(parsed[date(2026, 12, 13)]))
+        self.assertIsNone(plan.planned_type_for(
+            {date(2026, 12, 14): "INVALID!"}, date(2026, 12, 14)))
+
     def test_second_macrocycle_is_default_and_empty_plan_stays_empty(self):
         self.assertEqual(plan.DEFAULT_PLAN_SHEET, "Макроцикл 2")
         self.assertEqual(plan.parse_plan_rows([self.rows[0]], year=2026), {})
