@@ -129,6 +129,42 @@ class DashboardLogicTests(unittest.TestCase):
         self.assertIsNone(dashboard.estimated_sleep(current, [marker - timedelta(days=1)]))
         self.assertIsNone(dashboard.estimated_sleep(current, [marker + timedelta(days=1)]))
 
+    def test_manila_morning_uses_real_utc_button_after_travel(self):
+        day = date(2026, 12, 4)
+        current = morning(day, **{
+            "Город": "Манила",
+            "1. Во сколько лег спать?": "",
+            "1. Во сколько окончательно проснулся?": "13:00",
+            "4. Как быстро уснул?": "До 15 минут",
+        })
+        current["timestamp"] = datetime(2026, 12, 4, 14, 55,
+                                         tzinfo=ZoneInfo("Asia/Manila"))
+        # A bedtime click stores correct UTC even if the click's local-time
+        # display was still using Vladivostok after the move.
+        button = datetime(2026, 12, 3, 20, 12, 12, tzinfo=timezone.utc)
+        self.assertEqual(dashboard.location_zone(current).key, "Asia/Manila")
+        self.assertAlmostEqual(dashboard.estimated_sleep(current, [button]),
+                               (8 * 3600 + 47 * 60 + 48 - 7.5 * 60) / 3600)
+        self.assertIsNotNone(dashboard.historical_index(current, [button]))
+        result = dashboard.build_report(current, [current], [], [button], {})
+        self.assertIsNotNone(result["index"])
+        self.assertIsNotNone(result["sleep"])
+        self.assertEqual(result["series"][-1]["index"], result["index"])
+
+    def test_hanoi_city_is_supported_without_plan_timezone(self):
+        day = date(2026, 12, 10)
+        current = morning(day, **{
+            "Город": "Ханой",
+            "1. Во сколько лег спать?": "",
+            "1. Во сколько окончательно проснулся?": "09:00",
+        })
+        current["timestamp"] = datetime(2026, 12, 10, 10,
+                                         tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))
+        button = datetime(2026, 12, 10, 0, 30,
+                          tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")).astimezone(timezone.utc)
+        self.assertEqual(dashboard.location_zone(current).key, "Asia/Ho_Chi_Minh")
+        self.assertAlmostEqual(dashboard.estimated_sleep(current, [button]), 8.375)
+
     def test_plan_timezone_resolves_unknown_city_and_dst_uses_elapsed_time(self):
         current = morning(**{"Город": "место не в справочнике"})
         self.assertAlmostEqual(dashboard.estimated_sleep(current, [bed()], {"timezone": "Asia/Phnom_Penh"}), 8.375)
