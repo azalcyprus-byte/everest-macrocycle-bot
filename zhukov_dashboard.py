@@ -34,6 +34,8 @@ CITY_ZONES = {
     "владивосток": "Asia/Vladivostok", "москва": "Europe/Moscow",
     "стамбул": "Europe/Istanbul", "бангкок": "Asia/Bangkok",
     "сеул": "Asia/Seoul", "токио": "Asia/Tokyo",
+    "манила": "Asia/Manila", "manila": "Asia/Manila",
+    "ханой": "Asia/Ho_Chi_Minh", "hanoi": "Asia/Ho_Chi_Minh",
 }
 
 
