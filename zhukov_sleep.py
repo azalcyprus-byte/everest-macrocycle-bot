@@ -16,6 +16,8 @@ HEADERS = (
     "UTC_TIMESTAMP", "TIMEZONE", "SOURCE",
 )
 EVENT_TYPE = "BEDTIME_BUTTON"
+# Curator-verified player reports are not Telegram button presses.
+REPORTED_EVENT_TYPE = "BEDTIME_REPORTED"
 DUPLICATE_WINDOW = timedelta(minutes=30)
 
 

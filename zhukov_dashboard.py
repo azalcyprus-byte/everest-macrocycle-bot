@@ -97,7 +97,7 @@ def parse_bedtimes(rows):
         raise ValueError("Unexpected bedtime registry schema")
     result = []
     for row in rows[1:]:
-        if len(row) < 7 or row[1] != zhukov_sleep.EVENT_TYPE:
+        if len(row) < 7 or row[1] not in {zhukov_sleep.EVENT_TYPE, zhukov_sleep.REPORTED_EVENT_TYPE}:
             continue
         try:
             stamp = datetime.fromisoformat(row[4])
@@ -109,10 +109,11 @@ def parse_bedtimes(rows):
 
 
 def bedtime_window(record, bedtimes, plan=None):
-    """Elapsed UTC hours from the latest valid bedtime-button press to wake.
+    """Elapsed UTC hours from the latest genuine bedtime marker to wake.
 
-    The morning form's old bedtime field is not used here. Report date and city
-    locate the wake instant; UTC button timestamps survive timezone changes.
+    Markers may be Telegram presses or separately sourced player reports.
+    The morning form's old bedtime field is not used here. The report city
+    locates the wake instant; UTC markers survive timezone changes.
     """
     if record is None or not bedtimes:
         return None
@@ -137,7 +138,7 @@ def bedtime_window(record, bedtimes, plan=None):
 
 
 def estimated_sleep(record, bedtimes, plan=None):
-    """Estimated sleep = button-to-wake UTC hours minus reported sleep latency."""
+    """Estimated sleep = bedtime-to-wake UTC hours minus sleep latency."""
     window = bedtime_window(record, bedtimes, plan)
     latency = latency_minutes(field(record, "Как быстро уснул")) if record else None
     if window is None or latency is None:
@@ -147,10 +148,10 @@ def estimated_sleep(record, bedtimes, plan=None):
 
 
 def historical_index(record, bedtimes=None, plan=None):
-    """Score the button-to-wake interval for current reports.
+    """Score bedtime-to-wake duration using an explicitly sourced marker.
 
-    Preserve the legacy self-reported bedtime only for historical records
-    lacking a button. Never treat missing sleep input as measured zero.
+    Preserve the legacy self-reported morning-form bedtime for historical
+    records lacking a marker. Missing sleep inputs are never scored as zero.
     """
     required = ("Во сколько окончательно проснулся", "Сколько раз просыпался",
                 "Как быстро уснул", "Как встал", "Через 30–60",
@@ -195,7 +196,7 @@ def _fmt(value, unit="ч"):
 def _duration(value):
     if value is None:
         return NO_DATA
-    minutes = round(value * 60)
+    minutes = math.floor(value * 60 + 0.5)  # Round half-minutes up.
     return f"{minutes // 60} ч {minutes % 60:02d} мин"
 
 
@@ -446,7 +447,7 @@ def render_png(report, *, demo=False):
 
     footer = ["Часовой пояс: " + report["zone"],
               "Индекс — исторический показатель, не точная оценка игровой готовности.",
-              "Сон: кнопка → пробуждение − засыпание; ночное бодрствование неизвестно."]
+              "Сон: кнопка или сообщённый отход ко сну → пробуждение − засыпание; ночное бодрствование неизвестно."]
     footer.extend(report["warnings"])
     for item in footer:
         for line in wrapped(item, 980, 22):
