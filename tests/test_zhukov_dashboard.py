@@ -165,6 +165,51 @@ class DashboardLogicTests(unittest.TestCase):
         self.assertEqual(dashboard.location_zone(current).key, "Asia/Ho_Chi_Minh")
         self.assertAlmostEqual(dashboard.estimated_sleep(current, [button]), 8.375)
 
+    def test_curator_reported_bedtime_restores_december_6_index_without_fake_button(self):
+        day = date(2026, 12, 6)
+        current = morning(day, **{
+            "Город": "Манила",
+            "1. Во сколько лег спать?": "",
+            "1. Во сколько окончательно проснулся?": "10:30",
+            "3. Сколько раз просыпался за ночь?": "не просыпался",
+            "4. Как быстро уснул?": "До 15 минут",
+            "5. Как встал?": "очень тяжело, хотелось продолжать спать",
+            "6. Через 30–60 минут": "заметная, могу снова уснуть",
+            "8. Когда читаешь": "нет",
+            "9. Простые утренние дела": "немного медленнее обычного",
+        })
+        current["timestamp"] = datetime(2026, 12, 6, 11, 14,
+                                        tzinfo=ZoneInfo("Asia/Manila"))
+        self.assertIsNone(dashboard.historical_index(current, []))
+        manual_event = [
+            "zhukov:bedtime:reported:20261205T192000Z",
+            zhukov_sleep.REPORTED_EVENT_TYPE, "2026-12-06", "03:20:00",
+            "2026-12-05T19:20:00+00:00", "Asia/Manila",
+            "curator:player_report",
+        ]
+        bedtimes = dashboard.parse_bedtimes(
+            [list(zhukov_sleep.HEADERS), manual_event]
+        )
+        self.assertEqual(bedtimes,
+                         [datetime(2026, 12, 5, 19, 20, tzinfo=timezone.utc)])
+        report = dashboard.build_report(current, [current], [], bedtimes, {})
+        self.assertEqual(report["zone"], "Asia/Manila")
+        self.assertEqual(report["index"], 58)
+        self.assertEqual(report["series"][-1]["index"], 58)
+        self.assertAlmostEqual(report["sleep"], 7 + 2.5 / 60)
+        self.assertEqual(dashboard._duration(report["sleep"]), "7 ч 03 мин")
+        self.assertEqual(Image.open(dashboard.render_png(report)).format, "PNG")
+
+    def test_reported_time_is_not_mislabeled_as_telegram_button(self):
+        rows = [list(zhukov_sleep.HEADERS),
+                ["reported", zhukov_sleep.REPORTED_EVENT_TYPE,
+                 "2026-12-06", "03:20:00",
+                 "2026-12-05T19:20:00+00:00", "Asia/Manila",
+                 "curator:player_report"]]
+        self.assertEqual(len(dashboard.parse_bedtimes(rows)), 1)
+        self.assertNotEqual(zhukov_sleep.EVENT_TYPE,
+                            zhukov_sleep.REPORTED_EVENT_TYPE)
+
     def test_plan_timezone_resolves_unknown_city_and_dst_uses_elapsed_time(self):
         current = morning(**{"Город": "место не в справочнике"})
         self.assertAlmostEqual(dashboard.estimated_sleep(current, [bed()], {"timezone": "Asia/Phnom_Penh"}), 8.375)
