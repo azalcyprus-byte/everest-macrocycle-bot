@@ -53,9 +53,23 @@ def _stamp(raw, tz):
     return None
 
 
+def parse_report_date(raw):
+    """The new evening sheet is en_US: slash dates always mean month/day/year.
+
+    Explicit ISO and Russian dot dates are also accepted, but an invalid US
+    slash date is never silently reinterpreted using a different locale.
+    """
+    raw = str(raw or "").strip()
+    for fmt in ("%m/%d/%Y", "%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(raw, fmt).date()
+        except ValueError:
+            pass
+    return None
+
+
 def parse_records(rows, *, sheet_timezone=None):
     """Newest submitted response per explicit report date; retain original fields."""
-    from zhukov_monitor import parse_date
     tz = ZoneInfo(sheet_timezone or os.getenv(
         "ZHUKOV_EVENING_SHEET_TIMEZONE", "Etc/GMT-3"
     ))
@@ -72,7 +86,7 @@ def parse_records(rows, *, sheet_timezone=None):
             for i, name in enumerate(headers) if name
         }
         stamp = _stamp(fields.get("Timestamp"), tz)
-        day = parse_date(fields.get("Дата"))
+        day = parse_report_date(fields.get("Дата"))
         if stamp is None or day is None:
             # Unparseable submission must not generate a false report date.
             continue
