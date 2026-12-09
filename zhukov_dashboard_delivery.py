@@ -44,16 +44,8 @@ def read_inputs(morning_book, evening_book, *, plans=None):
         evening_rows = evening_book.worksheet(
             os.getenv("ZHUKOV_EVENING_RESPONSES_TAB", "Form Responses 1")
         ).get_all_values()
-        # This form's locale is en_US: slash dates are month/day/year.
-        headers = [str(h).strip() for h in evening_rows[0]] if evening_rows else []
-        if "Дата" in headers:
-            column = headers.index("Дата")
-            for row in evening_rows[1:]:
-                if len(row) > column and "/" in str(row[column]):
-                    try:
-                        row[column] = datetime.strptime(row[column], "%m/%d/%Y").date().isoformat()
-                    except ValueError:
-                        row[column] = ""  # Never reinterpret an invalid US date as EU.
+        # One locale-specific parser for both the standalone evening report
+        # and the morning dashboard. Preserve the original source fields.
         evenings = zhukov_evening_v2.parse_records(evening_rows)
     except Exception:
         logger.exception("Morning dashboard: new evening input unavailable")
