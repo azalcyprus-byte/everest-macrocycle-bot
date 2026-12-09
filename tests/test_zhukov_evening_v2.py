@@ -132,6 +132,28 @@ class NewEveningTests(unittest.TestCase):
         self.assertEqual(records[0]["date"], date(2026, 11, 21))
         self.assertEqual(records[0]["timestamp"].hour, 19)
         self.assertEqual(records[0]["timestamp"].utcoffset(), timedelta(hours=3))
+    def test_en_us_slash_dates_never_swap_month_and_day(self):
+        rows = [NEW_HEADERS]
+        for day in range(1, 10):
+            # The report for 5 Dec was actually submitted on 6 Dec.
+            submitted = day + 1 if day == 5 else day
+            rows.append(evening(f"12/{submitted}/2026 19:51:07", f"12/{day}/2026"))
+        parsed = v2.parse_records(rows)
+        self.assertEqual([r["date"] for r in parsed],
+                         [date(2026, 12, day) for day in range(1, 10)])
+        self.assertEqual(parsed[4]["timestamp"].date(), date(2026, 12, 6))
+        self.assertEqual(parsed[6]["fields"]["Дата"], "12/7/2026")
+        self.assertIsNone(v2.parse_report_date("13/12/2026"))
+        self.assertIsNone(v2.parse_report_date("12/32/2026"))
+        self.assertEqual(v2.parse_report_date("07.12.2026"), date(2026, 12, 7))
+        self.assertEqual(v2.parse_report_date("2026-12-08"), date(2026, 12, 8))
+        new, old = Book(True), Book(False)
+        new.worksheet(v2.NEW_FORM_TAB).append_row(rows[7])
+        target = v2.historical_inputs(new, old, date(2026, 12, 7))
+        self.assertIsNotNone(target)
+        self.assertIn("07.12.2026", v2.render(*target))
+        self.assertIsNone(v2.historical_inputs(new, old, date(2026, 7, 12)))
+
     def test_no_guessing_missing_report_date_or_schema(self):
         sheet = Book(True).worksheet(v2.NEW_FORM_TAB)
         sheet.append_row(evening("11/21/2026 6:15:20 PM", ""))
